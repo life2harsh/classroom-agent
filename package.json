@@ -1,0 +1,20 @@
+{
+  "name": "classroom-agent",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "bun src/serve.ts",
+    "auth": "bun src/auth.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@googleapis/classroom": "^19.2.0",
+    "google-auth-library": "^11.3.4",
+    "pdf-lib": "^1.17.1",
+    "playwright-core": "1.65.1"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^7"
+  }
+}
