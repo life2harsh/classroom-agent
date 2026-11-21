@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Classroom Agent Submit",
+  "version": "0.2.0",
+  "description": "Submits approved PDFs from your classroom-agent queue using your own Classroom session.",
+  "permissions": ["scripting", "storage"],
+  "host_permissions": ["https://classroom.google.com/*", "http://localhost/*", "https://*/*"],
+  "background": { "service_worker": "bg.js" },
+  "action": { "default_title": "Classroom Agent", "default_popup": "popup.html" }
+}
