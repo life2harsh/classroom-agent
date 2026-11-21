@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Backlog</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root { --bg: #f6f6f4; --card: #fff; --fg: #18181b; --mute: #71717a; --line: #e4e4e7; --acc: #2563eb; --accbg: #2563eb14;
+  --ok: #15803d; --okbg: #15803d14; --bad: #b91c1c; --badbg: #b91c1c14; --warn: #b45309; --warnbg: #b4530914; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0c0c0d; --card: #151517; --fg: #ececee; --mute: #8b8b93; --line: #26262a;
+  --acc: #7aa7ff; --accbg: #7aa7ff1a; --ok: #4ade80; --okbg: #4ade801a; --bad: #f87171; --badbg: #f871711a; --warn: #fbbf24; --warnbg: #fbbf241a; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 Inter, system-ui, sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; }
+#msg { color: var(--mute); font-size: 13px; margin-left: auto; }
+button { font: inherit; font-size: 13px; font-weight: 500; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); cursor: pointer; }
+button:hover { border-color: var(--mute); }
+button:disabled { opacity: .5; cursor: default; }
+button.go { background: var(--acc); border-color: var(--acc); color: var(--card); font-weight: 600; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+.stat.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
+.stat b { display: block; font-size: 22px; font-weight: 600; }
+.stat span { color: var(--mute); font-size: 12px; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; scrollbar-width: none; }
+.tab { white-space: nowrap; border-radius: 999px; padding: 5px 12px; }
+.tab.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.tab i { font-style: normal; opacity: .6; margin-left: 4px; }
+.list { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.main { flex: 1; min-width: 0; }
+.title { color: var(--fg); text-decoration: none; font-weight: 500; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title:hover { color: var(--acc); }
+.meta { color: var(--mute); font-size: 12px; margin-top: 2px; }
+.late { color: var(--warn); }
+.chip { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--mute); white-space: nowrap; }
+.c-review, .c-submitted { background: var(--okbg); color: var(--ok); } .c-approved, .c-drafting, .c-queued { background: var(--accbg); color: var(--acc); }
+.c-error, .c-rejected { background: var(--badbg); color: var(--bad); } .c-unverified { background: var(--warnbg); color: var(--warn); }
+.acts { display: flex; gap: 6px; align-items: center; }
+.pdf { font-size: 13px; color: var(--acc); text-decoration: none; }
+.empty { padding: 40px; text-align: center; color: var(--mute); }
+details { margin-top: 24px; color: var(--mute); }
+summary { cursor: pointer; font-size: 13px; }
+.lab { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+.lab h2 { font-size: 14px; margin: 0 0 10px; display: flex; gap: 8px; align-items: center; }
+.lab h2 span { flex: 1; }
+.lab .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lab label { font-size: 12px; color: var(--mute); display: flex; flex-direction: column; gap: 3px; }
+.lab input, .lab textarea { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--fg); }
+.lab textarea { resize: vertical; min-height: 54px; }
+.lab .wide { grid-column: 1 / -1; }
+.lab .note { font-size: 12px; color: var(--mute); margin-top: 8px; }
+.lab .note b { color: var(--warn); font-weight: 500; }
+#courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; margin-top: 10px; font-size: 13px; }
+@media (max-width: 640px) { .stats { grid-template-columns: repeat(2, 1fr); } .row { flex-wrap: wrap; } .acts { width: 100%; justify-content: flex-end; } .lab .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<header><h1>Lab backlog</h1><span id="msg"></span><button id="sync">Sync</button></header>
+<div class="stats" id="stats"></div>
+<div class="tabs" id="tabs"></div>
+<div class="lab" id="lab" hidden></div>
+<div class="list" id="work"></div>
+<details><summary>Tracked courses</summary><div id="courses"></div></details>
+</main>
+<script>
+const h = location.hash.match(/t=([^&]+)/)?.[1];
+try { if (h) localStorage.t = h; } catch {}
+let tok = h; try { tok ||= localStorage.t; } catch {}
+const hdr = () => (tok ? { authorization: `Bearer ${tok}` } : {});
+const api = (p, m = "GET", body) => fetch(p, { method: m, headers: { ...hdr(), ...(body ? { "content-type": "application/json" } : {}) }, body: body && JSON.stringify(body) })
+  .then(async r => { if (!r.ok) throw new Error(await r.text()); return r.headers.get("content-type")?.includes("json") ? r.json() : r.text(); });
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const msg = t => (document.getElementById("msg").textContent = t);
+const short = n => n.replace(/\b(B\d[-,]?B?\d*_?|ODD\s?\d{4}_?|Odd[_ ]\d{4}|EVEN \d{4}|\d{4}(-\d+)?|Practical|Fundamental|\(B\d\)|\(\w+\))/gi, "").replace(/[_\s]+/g, " ").trim();
+const kind = s => s.startsWith("error") ? "error" : s.includes("unverified") ? "unverified" : s;
+const groups = { todo: ["new", "rejected", "error"], review: ["review", "unverified", "queued", "drafting"], approved: ["approved"], done: ["submitted"] };
+const view = { group: "todo", course: "" };
+let data = { courses: [], work: [] };
+
+const ago = d => { if (!d) return "no due date"; const n = Math.round((Date.now() - new Date(d)) / 864e5); return n > 0 ? `${n}d overdue` : n === 0 ? "due today" : `due in ${-n}d`; };
+
+function buttons(w) {
+  const k = kind(w.status), b = [];
+  if (groups.todo.includes(k)) b.push(["draft", "Draft", "go"]);
+  if (k === "review" || k === "unverified") b.push(["approve", "Approve", "go"], ["redo", "Redo"], ["reject", "Reject"]);
+  return b.map(([a, l, c]) => `<button class="${c ?? ""}" data-a="${a}" data-id="${w.id}">${l}</button>`).join("");
+}
+
+function render() {
+  const inGroup = w => groups[view.group].includes(kind(w.status));
+  document.getElementById("stats").innerHTML = [["todo", "To draft"], ["review", "In review"], ["approved", "Approved"], ["done", "Submitted"]]
+    .map(([g, l]) => `<div class="stat ${view.group === g ? "on" : ""}" data-g="${g}"><b>${data.work.filter(w => groups[g].includes(kind(w.status))).length}</b><span>${l}</span></div>`).join("");
+  const tracked = data.courses.filter(c => c.tracked), rows = data.work.filter(inGroup);
+  document.getElementById("tabs").innerHTML = [["", "All", rows.length], ...tracked.map(c => [c.name, short(c.name), rows.filter(w => w.course === c.name).length])]
+    .map(([v, l, n]) => `<button class="tab ${view.course === v ? "on" : ""}" data-course="${esc(v)}">${esc(l)}<i>${n}</i></button>`).join("");
+  const list = rows.filter(w => !view.course || w.course === view.course);
+  document.getElementById("work").innerHTML = list.map(w => `<div class="row">
+    <div class="main"><a class="title" href="${esc(w.link)}" target="_blank">${esc(w.title.trim())}</a>
+      <div class="meta">${view.course ? "" : `${esc(short(w.course))} · `}<span class="${w.late ? "late" : ""}">${ago(w.due)}</span>${w.lang ? ` · ${esc(w.lang)}` : ""}</div></div>
+    <span class="chip c-${kind(w.status)}" title="${esc(w.status)}">${esc(kind(w.status))}</span>
+    ${w.hasPdf ? `<a class="pdf" href="#" data-pdf="${w.id}">PDF</a>` : ""}
+    <div class="acts">${buttons(w)}</div></div>`).join("") || '<div class="empty">Nothing here.</div>';
+  lab().catch(e => msg(e.message));
+  document.getElementById("courses").innerHTML = data.courses.map(c =>
+    `<label><input type="checkbox" data-c="${c.id}" ${c.tracked ? "checked" : ""}> ${esc(c.name)}</label>`).join("");
+}
+
+const labFields = [["title", "Course name"], ["code", "Course code"], ["program", "Program"], ["term", "Year / semester"], ["teachers", "Submitted to (one per line)", "wide"]];
+let labFor = null;
+async function lab() {
+  const box = document.getElementById("lab"), c = data.courses.find(c => c.name === view.course);
+  if (!c) { labFor = null; return (box.hidden = true); }
+  if (labFor === c.id) return;
+  labFor = c.id;
+  box.hidden = false;
+  box.innerHTML = '<div class="note">Loading lab file details…</div>';
+  const f = await api(`api/course/${c.id}`);
+  box.innerHTML = `<h2><span>Lab file</span><a class="pdf" href="#" data-lab="${c.id}" ${f.labfile ? "" : "hidden"}>Open PDF</a><button class="go" data-build="${c.id}">Build lab file</button></h2>
+    <div class="grid">${labFields.map(([k, l, w]) => `<label class="${w ?? ""}">${l}${k === "teachers" ? `<textarea data-f="${k}">${esc(f[k])}</textarea>` : `<input data-f="${k}" value="${esc(f[k])}">`}</label>`).join("")}</div>
+    <div class="row" style="padding:10px 0 0;border:0;gap:8px"><select id="labuse" style="flex:1;font:inherit;font-size:13px;padding:6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--fg)">${data.work.filter(w => w.course === c.name && w.status !== "submitted")
+      .sort((a, b) => /lab (file|assignment submission|record)/i.test(b.title) - /lab (file|assignment submission|record)/i.test(a.title))
+      .map(w => `<option value="${w.id}">${esc(w.title.trim())}</option>`).join("")}</select><button data-use="${c.id}">Send to review as this</button></div>
+    <div class="note" id="labnote">Cover + index + every submitted PDF in this course, oldest first. Unsubmitted drafts in review are used when there's no submission.</div>`;
+}
+
+const load = async () => { data = await api("api/list"); render(); };
+
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-g],[data-course],[data-a],[data-pdf],[data-lab],[data-build],[data-use],#sync");
+  if (!t) return;
+  try {
+    if (t.dataset.g) { view.group = t.dataset.g; return render(); }
+    if (t.dataset.course !== undefined) { view.course = t.dataset.course; return render(); }
+    if (t.dataset.pdf) { e.preventDefault(); return open(URL.createObjectURL(await fetch(`pdf/${t.dataset.pdf}`, { headers: hdr() }).then(r => r.blob()))); }
+    if (t.dataset.lab) { e.preventDefault(); return open(URL.createObjectURL(await fetch(`labfile/${t.dataset.lab}`, { headers: hdr() }).then(r => r.blob()))); }
+    t.disabled = true;
+    if (t.dataset.use) {
+      await api(`api/labfile/${t.dataset.use}/use/${document.getElementById("labuse").value}`, "POST");
+      document.getElementById("labnote").textContent = "Sent to review. Approve it there, then submit with the extension.";
+      await load();
+      t.disabled = false;
+      return;
+    }
+    if (t.dataset.build) {
+      const note = document.getElementById("labnote");
+      await api(`api/course/${t.dataset.build}`, "POST", Object.fromEntries([...document.querySelectorAll("[data-f]")].map(i => [i.dataset.f, i.value])));
+      t.textContent = "Building…";
+      const r = await api(`api/labfile/${t.dataset.build}`, "POST");
+      note.innerHTML = `${r.pages} pages, ${r.included} assignments.` + (r.missing.length ? ` <b>No submission:</b> ${r.missing.map(esc).join(", ")}.` : "") + (r.skipped.length ? ` <b>Skipped files:</b> ${r.skipped.map(esc).join(", ")}.` : "");
+      document.querySelector("[data-lab]").hidden = false;
+      t.textContent = "Build lab file";
+      t.disabled = false;
+      return;
+    }
+    if (t.id === "sync") { msg("Syncing…"); msg(`${(await api("api/sync", "POST")).pending} pending`); }
+    else await api(`api/${t.dataset.a}/${t.dataset.id}`, "POST");
+    await load();
+  } catch (err) { msg(err.message); }
+  t.disabled = false;
+});
+document.addEventListener("change", e => e.target.dataset.c && api(`api/track/${e.target.dataset.c}/${+e.target.checked}`, "POST").then(load));
+load().catch(e => msg(e.message));
+setInterval(() => load().catch(() => {}), 5000);
+</script>
+</body>
+</html>
