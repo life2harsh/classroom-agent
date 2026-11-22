@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Classroom Agent</title>
+<style>
+:root { --bg: #fff; --card: #f6f6f4; --fg: #18181b; --mute: #71717a; --line: #e4e4e7; --acc: #2563eb; --ok: #15803d; --bad: #b91c1c; --warn: #b45309; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg: #111113; --card: #1a1a1d; --fg: #ececee; --mute: #8b8b93; --line: #2a2a2e; --acc: #7aa7ff; --ok: #4ade80; --bad: #f87171; --warn: #fbbf24; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; width: 380px; background: var(--bg); color: var(--fg); font: 13px/1.45 system-ui, sans-serif; }
+header { display: flex; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+h1 { font-size: 15px; margin: 0; flex: 1; }
+button { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--fg); cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+.go { width: 100%; padding: 9px; background: var(--acc); border-color: var(--acc); color: var(--bg); font-weight: 600; }
+.ghost { border: 0; background: none; color: var(--mute); padding: 4px 6px; }
+section { padding: 10px 14px; }
+.check { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mute); flex: none; }
+.dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.wait { background: var(--warn); }
+.check span { flex: 1; } .check small { color: var(--mute); }
+.list { border: 1px solid var(--line); border-radius: 9px; max-height: 300px; overflow-y: auto; }
+.item { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-top: 1px solid var(--line); }
+.item:first-child { border-top: 0; }
+.item input { margin-top: 3px; }
+.item div { flex: 1; min-width: 0; }
+.item b { font-weight: 500; display: block; }
+.item small { color: var(--mute); display: block; }
+.item .err { color: var(--bad); }
+.chip { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--line); color: var(--mute); white-space: nowrap; }
+.s-done { color: var(--ok); } .s-failed { color: var(--bad); } .s-submitting { color: var(--acc); }
+.empty { padding: 18px; text-align: center; color: var(--mute); }
+.note { color: var(--mute); font-size: 11px; margin: 8px 0 0; }
+label { display: block; margin-bottom: 8px; color: var(--mute); }
+label input { width: 100%; margin-top: 3px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); font: inherit; }
+.row { display: flex; gap: 6px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><h1>Classroom Agent</h1><button class="ghost" id="panel" title="Open review panel">Panel ↗</button><button class="ghost" id="gear" title="Settings">⚙</button></header>
+<section id="settings" hidden>
+  <label>Server URL<input id="server" placeholder="https://host/path"></label>
+  <label>Token<input id="token" type="password"></label>
+  <button id="save">Save</button>
+</section>
+<section>
+  <div class="check"><i class="dot" id="d-srv"></i><span>Server</span><small id="t-srv">checking…</small></div>
+  <div class="check"><i class="dot" id="d-cls"></i><span>Classroom</span><small id="t-cls">checking…</small><button id="open" hidden>Open</button></div>
+</section>
+<section>
+  <div class="list" id="list"></div>
+  <p class="note" id="hint"></p>
+</section>
+<section>
+  <button class="go" id="submit" disabled>Submit</button>
+  <div class="row" style="margin-top:6px"><button id="refresh" style="flex:1">Refresh</button><button id="clear" style="flex:1" hidden>Clear results</button></div>
+  <p class="note">Turns in each selected PDF from your own account. To undo, unsubmit it in Classroom.</p>
+</section>
+<script src="popup.js"></script>
+</body>
+</html>
