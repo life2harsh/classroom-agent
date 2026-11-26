@@ -1,0 +1,9 @@
+services:
+  agent:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    volumes:
+      - ${CA_HOME:?set CA_HOME to an absolute path in .env}:${CA_HOME}
+      - /var/run/docker.sock:/var/run/docker.sock
