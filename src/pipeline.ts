@@ -15,9 +15,11 @@ const set = (id: string, status: string, extra: Record<string, string | null> = 
   db.run(`update work set status = ?${Object.keys(extra).map(k => `, ${k} = ?`).join("")} where id = ?`, [status, ...Object.values(extra), id]);
 
 export async function sync() {
-  const rows = await pending((await api()).api), fresh: string[] = [];
+  const { rows, stats } = await pending((await api()).api), fresh: string[] = [];
   const seeded = !!db.query("select 1 from work limit 1").get();
   db.transaction(() => {
+    for (const s of stats) db.run(`insert into courses (id, name, posted, done, overdue) values (?, ?, ?, ?, ?)
+      on conflict(id) do update set posted = excluded.posted, done = excluded.done, overdue = excluded.overdue`, [s.id, s.name, s.posted, s.done, s.overdue]);
     for (const r of rows) {
       if (seeded && !db.query("select 1 from work where id = ?").get(r.id!)) fresh.push(r.id!);
       db.run("insert or ignore into courses (id, name) values (?, ?)", [r.courseId!, r.course!]);
@@ -82,7 +84,7 @@ export const reject = (id: string) => set(id, "rejected");
 export const track = (id: string, on: boolean) => db.run("update courses set tracked = ? where id = ?", [+on, id]);
 
 export const list = () => ({
-  courses: db.query("select id, name, tracked from courses order by name").all(),
+  courses: db.query("select id, name, tracked, posted, done, overdue from courses order by name").all(),
   work: db.query(`select w.id, c.name course, w.title, w.due, w.late, w.status, w.lang, w.pdf is not null hasPdf, w.link
     from work w join courses c on c.id = w.course where c.tracked = 1 and w.status != 'gone' order by w.due is null, w.due`).all(),
 });

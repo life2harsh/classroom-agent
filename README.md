@@ -82,6 +82,7 @@ Submission goes through your browser session on purpose: the Classroom API only 
 ## 5. Daily use
 
 1. In the panel, open **Tracked courses** and tick the courses you want.
+   Each course shows how many assignments were posted, how many you've turned in, and what's still pending or overdue.
 2. Press **Draft** on an assignment. Each one takes a few minutes; Android ones take 6–10.
 3. Open the PDF, then **Approve**, **Redo** or **Reject**.
 4. Click **Submit** in the extension popup.
@@ -111,7 +112,7 @@ The **Lab file** card in each course tab builds one PDF: a cover (institute, dep
 
 ### Chat alerts and commands
 
-Set `WA_NOTIFY_URL` (and `WA_NOTIFY_TOKEN`) and the agent sends `POST {text, pdf?, name?}` (PDF as base64) when a draft is ready or fails, when a new assignment shows up, and after each submission. A bot can relay your replies to `POST /api/wa {"text": "list"}` (same bearer token as the panel) and send back the text response. Commands: `list`, `list all`, `draft N`, `redo N`, `approve N`, `reject N`, `pdf N`, `sync`.
+Set `WA_NOTIFY_URL` (and `WA_NOTIFY_TOKEN`) and the agent sends `POST {text, pdf?, name?}` (PDF as base64) when a draft is ready or fails, when a new assignment shows up, and after each submission. A bot can relay your replies to `POST /api/wa {"text": "list"}` (same bearer token as the panel) and send back the text response. Commands: `stats`, `list`, `list all`, `draft N`, `redo N`, `approve N`, `reject N`, `pdf N`, `sync`.
 
 ### Using it from another machine
 

@@ -46,6 +46,12 @@ button.go { background: var(--acc); border-color: var(--acc); color: var(--card)
 .empty { padding: 40px; text-align: center; color: var(--mute); }
 details { margin-top: 24px; color: var(--mute); }
 summary { cursor: pointer; font-size: 13px; }
+.prog { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; margin-bottom: 12px; display: grid; gap: 10px; }
+.prog .name { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 500; }
+.prog .name span { color: var(--mute); font-weight: 400; white-space: nowrap; }
+.prog .bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 5px; }
+.prog .bar i { display: block; height: 100%; background: var(--ok); }
+.prog .left { color: var(--mute); font-size: 12px; margin-top: 5px; }
 .lab { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
 .lab h2 { font-size: 14px; margin: 0 0 10px; display: flex; gap: 8px; align-items: center; }
 .lab h2 span { flex: 1; }
@@ -65,6 +71,7 @@ summary { cursor: pointer; font-size: 13px; }
 <header><h1>Lab backlog</h1><span id="msg"></span><button id="sync">Sync</button></header>
 <div class="stats" id="stats"></div>
 <div class="tabs" id="tabs"></div>
+<div class="prog" id="prog" hidden></div>
 <div class="lab" id="lab" hidden></div>
 <div class="list" id="work"></div>
 <details><summary>Tracked courses</summary><div id="courses"></div></details>
@@ -107,9 +114,22 @@ function render() {
     <span class="chip c-${kind(w.status)}" title="${esc(w.status)}">${esc(kind(w.status))}</span>
     ${w.hasPdf ? `<a class="pdf" href="#" data-pdf="${w.id}">PDF</a>` : ""}
     <div class="acts">${buttons(w)}</div></div>`).join("") || '<div class="empty">Nothing here.</div>';
+  progress(tracked);
   lab().catch(e => msg(e.message));
   document.getElementById("courses").innerHTML = data.courses.map(c =>
     `<label><input type="checkbox" data-c="${c.id}" ${c.tracked ? "checked" : ""}> ${esc(c.name)}</label>`).join("");
+}
+
+function progress(tracked) {
+  const box = document.getElementById("prog"), show = tracked.filter(c => c.posted != null && (!view.course || c.name === view.course));
+  box.hidden = !show.length;
+  box.innerHTML = show.map(c => {
+    const left = data.work.filter(w => w.course === c.name && !["submitted", "gone"].includes(w.status));
+    const pct = c.posted ? Math.round((100 * c.done) / c.posted) : 0;
+    return `<div><div class="name">${esc(short(c.name))}<span>${c.done} of ${c.posted} done · ${c.posted - c.done} pending${c.overdue ? ` · <b class="late">${c.overdue} overdue</b>` : ""}</span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      ${view.course && left.length ? `<div class="left">Left: ${left.map(w => `${esc(w.title.trim())} (${esc(kind(w.status))})`).join(", ")}</div>` : ""}</div>`;
+  }).join("");
 }
 
 const labFields = [["title", "Course name"], ["code", "Course code"], ["program", "Program"], ["term", "Year / semester"], ["teachers", "Submitted to (one per line)", "wide"]];

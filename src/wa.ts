@@ -2,7 +2,7 @@ import { db } from "./db";
 import { label, notify } from "./notify";
 import { approve, enqueue, reject, sync } from "./pipeline";
 
-const help = `ca list · ca list all · ca draft N · ca redo N · ca approve N · ca reject N · ca pdf N · ca sync`;
+const help = `ca stats · ca list · ca list all · ca draft N · ca redo N · ca approve N · ca reject N · ca pdf N · ca sync`;
 const order = ["review", "review (unverified)", "drafting", "queued", "approved", "new", "rejected"];
 
 function list(all: boolean) {
@@ -14,9 +14,19 @@ function list(all: boolean) {
   return rows.map(r => `${r.n} ${r.title} · ${r.status.startsWith("error") ? "error" : r.status} · ${r.course}`).join("\n") || (all ? "Nothing open." : "Nothing in progress. ca list all shows untouched ones.");
 }
 
+function stats() {
+  const courses = db.query<{ id: string; name: string; posted: number; done: number; overdue: number }, []>(
+    "select id, coalesce(nullif(title, ''), name) name, posted, done, overdue from courses where tracked = 1 and posted is not null order by name").all();
+  const left = db.query<{ n: number; title: string; status: string }, [string]>(
+    "select rowid n, trim(title) title, status from work where course = ? and status not in ('submitted', 'gone') order by due is null, due");
+  return courses.map(c => [`📊 ${c.name}: ${c.done}/${c.posted} done · ${c.posted - c.done} pending${c.overdue ? ` (${c.overdue} overdue)` : ""}`,
+    ...left.all(c.id).map(w => `  ${w.n} ${w.title} · ${w.status.startsWith("error") ? "error" : w.status}`)].join("\n")).join("\n\n") || "No tracked courses yet. Run ca sync.";
+}
+
 export async function command(text: string) {
   const [verb = "", arg] = text.toLowerCase().split(/\s+/);
   if (verb === "list") return list(arg === "all");
+  if (verb === "stats") return stats();
   if (verb === "sync") return `${await sync()} pending`;
   const id = arg && db.query<{ id: string }, [number]>("select id from work where rowid = ?").get(Number(arg))?.id;
   if (!["draft", "redo", "approve", "reject", "pdf"].includes(verb)) return help;
