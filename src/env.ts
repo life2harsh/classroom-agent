@@ -8,11 +8,11 @@ export const sh = async (...cmd: string[]) => {
   return { out: out + err, code: await p.exited };
 };
 
-export async function typst(dir: string, src: string, out: string) {
-  const local = Bun.which("typst"), fonts = existsSync(`${cfg}/fonts`) ? `${cfg}/fonts` : null;
-  const args = ["compile", ...(fonts ? ["--font-path", local ? fonts : "/fonts"] : []), src, out];
+export async function typst(dir: string, src: string, out: string, mitex = false) {
+  const local = Bun.which("typst"), fonts = existsSync(`${cfg}/fonts`) ? `${cfg}/fonts` : null, pkgs = mitex && existsSync(`${import.meta.dir}/mitex`) ? `${import.meta.dir}/mitex` : null;
+  const args = ["compile", ...(pkgs ? ["--package-cache-path", local ? pkgs : "/pkgs"] : []), ...(fonts ? ["--font-path", local ? fonts : "/fonts"] : []), src, out];
   const p = Bun.spawn(local ? [local, ...args] : ["docker", "run", "--rm", "--network", "none", "-u", `${process.getuid!()}`, "-v", `${dir}:/w`,
-    ...(fonts ? ["-v", `${fonts}:/fonts:ro`] : []), "-w", "/w", "ghcr.io/typst/typst:latest", ...args], { cwd: dir, stderr: "pipe" });
+    ...(pkgs ? ["-v", `${pkgs}:/pkgs:ro`] : []), ...(fonts ? ["-v", `${fonts}:/fonts:ro`] : []), "-w", "/w", "ghcr.io/typst/typst:latest", ...args], { cwd: dir, stderr: "pipe" });
   if (await p.exited) throw new Error(await new Response(p.stderr).text());
 }
 
