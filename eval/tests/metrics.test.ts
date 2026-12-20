@@ -74,11 +74,3 @@ test("report generation includes per-brief results", () => {
   expect(md).toContain("1-c-arithmetic");
   expect(md).toContain("pass");
 });
-
-test("missing evaluation report treated as unverified", () => {
-  expect(true).toBe(true);
-});
-
-test("invalid pass rate treated as unreliable", () => {
-  expect(true).toBe(true);
-});

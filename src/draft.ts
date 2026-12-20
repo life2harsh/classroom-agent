@@ -1,9 +1,28 @@
 import { readdir } from "fs/promises";
 import { cfg } from "./auth";
 
-const keys = (await Bun.file(`${cfg}/gemini.key`).text()).split(/\s+/).filter(Boolean);
+let _keys: string[] | null = null;
+
+async function keys(): Promise<string[]> {
+  if (!_keys) {
+    const k = (await Bun.file(`${cfg}/gemini.key`).text()).split(/\s+/).filter(Boolean);
+    _keys = k;
+  }
+  return _keys;
+}
+
 let turn = 0;
-export const profile: Record<string, string> = await Bun.file(`${cfg}/profile.json`).json();
+
+let _profile: Record<string, string> | null = null;
+export async function getProfile(): Promise<Record<string, string>> {
+  if (!_profile) _profile = {};
+  try { Object.assign(_profile, await Bun.file(`${cfg}/profile.json`).json()); } catch {}
+  return _profile as Record<string, string>;
+}
+
+export const profile: Record<string, string> = {} as Record<string, string>;
+getProfile().then(p => Object.assign(profile, p)).catch(() => {});
+
 const models =(process.env.GEMINI_MODELS ?? "gemini-3.5-flash,gemini-3.8-flash,gemini-3-flash-preview,gemini-2.5-flash").split(",");
 
 export type Item = { n: string; lang: string; question: string; file: string; code: string; args: string; stdin: string };
@@ -48,8 +67,12 @@ For Android labs set lang "android", one item per app, always in Java (never Kot
 "=== AndroidManifest.xml" (no package attribute, launcher activity exported), "=== java/com/lab/app/MainActivity.java" (package com.lab.app) and any other classes, "=== res/layout/....xml", "=== res/values/strings.xml" and other resources.
 Use AppCompatActivity, XML layouts with ids, Theme.MaterialComponents.DayNight.DarkActionBar or Theme.AppCompat themes, minSdk 24. appcompat, material, constraintlayout and recyclerview are available; for anything else add "=== build.deps" with lines like implementation 'androidx.room:room-runtime:2.6.1'.
 Log every result the question asks to observe with android.util.Log.i("Lab", ...). Declare every permission used; runtime permissions are auto-granted. Use only emulator-available hardware: sensors (accelerometer, gyroscope, magnetic field, light, proximity, pressure, temperature, humidity) and location work, camera and Bluetooth do not.
-For Android items, args is the UI script that demonstrates the app, one command per line: "tap <view id or visible text>", "type <view id> <text>", "sensor <acceleration|gyroscope|magnetic-field|light|proximity|pressure|temperature|humidity> <v1:v2:v3 or v>", "geo <lon> <lat>", "scroll", "back", "rotate", "wait <seconds>", "shot <caption>". A screenshot is taken at launch; add a shot after every state worth showing.
-Where a question asks for the student's own details, use: ${Object.entries(profile).map(([k, v]) => `${k}: ${v}`).join(", ")}.`;
+For Android items, args is the UI script that demonstrates the app, one command per line: "tap <view id or visible text>", "type <view id> <text>", "sensor <acceleration|gyroscope|magnetic-field|light|proximity|pressure|temperature|humidity> <v1:v2:v3 or v>", "geo <lon> <lat>", "scroll", "back", "rotate", "wait <seconds>", "shot <caption>". A screenshot is taken at launch; add a shot after every state worth showing.`;
+
+async function rulesWithProfile(): Promise<string> {
+  const p = await getProfile();
+  return rules + "\n\n" + `Where a question asks for the student's own details, use: ${Object.entries(p).map(([k, v]) => `${k}: ${v}`).join(", ")}.`;
+}
 
 async function docx(path: string) {
   const xml = await new Response(Bun.spawn(["unzip", "-p", path, "word/document.xml"]).stdout).text();
@@ -68,15 +91,17 @@ async function parts(dir: string) {
   return out;
 }
 
-export async function gemini<T = Draft>(contents: object[], shape: object = schema, system = rules): Promise<T> {
-  const pairs = models.length * keys.length;
+export async function gemini<T = Draft>(contents: object[], shape: object = schema, system?: string): Promise<T> {
+  const systemPrompt = system ?? await rulesWithProfile();
+  const ks = await keys();
+  const pairs = models.length * ks.length;
   for (let i = 0, k = turn++; ; i++) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${models[Math.floor(i / keys.length) % models.length]}:generateContent`, {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${models[Math.floor(i / ks.length) % models.length]}:generateContent`, {
       method: "POST",
       signal: AbortSignal.timeout(240000),
-      headers: { "content-type": "application/json", "x-goog-api-key": keys[(k + i) % keys.length]! },
+      headers: { "content-type": "application/json", "x-goog-api-key": ks[(k + i) % ks.length]! },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
+        systemInstruction: { parts: [{ text: systemPrompt }] },
         contents,
         generationConfig: { responseMimeType: "application/json", responseSchema: shape },
       }),

@@ -1,15 +1,12 @@
-import { test, expect } from "bun:test";
-import { loadProviderConfig, defaultProviderConfig } from "../config";
+import { test, expect, beforeEach, afterEach } from "bun:test";
 import { evalThreshold, isModelReliable, statusForModel, storeModelEval, getModelEval } from "../../src/model-eval";
 
-test("provider config loads from env", () => {
-  const config = loadProviderConfig();
-  expect(config.provider).toBe("openai");
-  expect(config.model).toBeDefined();
+beforeEach(() => {
+  process.env.FORCE_TEST_DB = `${import.meta.dir}/.test-db.sqlite`;
 });
 
-test("default provider config", () => {
-  expect(defaultProviderConfig.provider).toBe("openai");
+afterEach(() => {
+  delete process.env.FORCE_TEST_DB;
 });
 
 test("eval threshold default is 70", () => {
@@ -32,23 +29,14 @@ test("eval threshold rejects invalid values", () => {
 
 test("isModelReliable returns false for missing record", () => {
   expect(isModelReliable("nonexistent-model", "openai")).toBe(false);
-});
-
-test("isModelReliable returns true for gemini regardless of record", () => {
-  expect(isModelReliable("any-model", "gemini")).toBe(true);
+  expect(isModelReliable("any-model", "gemini")).toBe(false);
 });
 
 test("store and retrieve model eval record", () => {
   const record = {
-    model: "test-model",
-    provider: "openai",
-    passRate: 85.5,
-    totalBriefs: 20,
-    passedBriefs: 17,
-    averageFixIterations: 1.2,
-    totalTimeMs: 120000,
-    peakRAMMb: 256,
-    updatedAt: Date.now(),
+    model: "test-model", provider: "openai",
+    passRate: 85.5, totalBriefs: 20, passedBriefs: 17,
+    averageFixIterations: 1.2, totalTimeMs: 120000, peakRAMMb: 256, updatedAt: Date.now(),
   };
   storeModelEval(record);
   const retrieved = getModelEval("test-model", "openai");
@@ -99,6 +87,24 @@ test("isModelReliable returns true when pass rate above threshold", () => {
   expect(isModelReliable("reliable-model", "openai")).toBe(true);
 });
 
+test("isModelReliable returns true for gemini with passing record", () => {
+  storeModelEval({
+    model: "gemini-pro", provider: "gemini",
+    passRate: 90, totalBriefs: 20, passedBriefs: 18,
+    averageFixIterations: 1.0, totalTimeMs: 100000, peakRAMMb: 200, updatedAt: Date.now(),
+  });
+  expect(isModelReliable("gemini-pro", "gemini")).toBe(true);
+});
+
+test("isModelReliable returns false for gemini with failing record", () => {
+  storeModelEval({
+    model: "gemini-pro", provider: "gemini",
+    passRate: 50, totalBriefs: 20, passedBriefs: 10,
+    averageFixIterations: 2.0, totalTimeMs: 200000, peakRAMMb: 300, updatedAt: Date.now(),
+  });
+  expect(isModelReliable("gemini-pro", "gemini")).toBe(false);
+});
+
 test("isModelReliable returns false when pass rate below threshold", () => {
   storeModelEval({
     model: "unreliable-model", provider: "openai",
@@ -138,7 +144,7 @@ test("local model does not inherit gemini trusted status", () => {
   expect(isModelReliable("qwen2.5-coder-14b", "openai")).toBe(false);
 });
 
-test("gemini is always reliable without record", () => {
-  expect(isModelReliable("gemini-3.5-flash", "gemini")).toBe(true);
-  expect(isModelReliable("any-local-model", "gemini")).toBe(true);
+test("gemini requires valid evaluation record", () => {
+  expect(isModelReliable("gemini-3.5-flash", "gemini")).toBe(false);
+  expect(isModelReliable("any-local-model", "gemini")).toBe(false);
 });

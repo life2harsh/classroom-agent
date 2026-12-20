@@ -3,16 +3,26 @@ import { execAll } from "../src/run";
 import { up, down } from "../src/env";
 import { mkdir, rm, readdir } from "fs/promises";
 import { cfg } from "../src/auth";
+import { db } from "../src/db";
+import { storeModelEval, evalThreshold, isModelReliable, statusForModel } from "../src/model-eval";
 
-interface Brief {
+export interface Brief {
   id: string;
   lang: string;
   brief: string;
   file: string;
-  expected: string | null;
+  expected: ExpectedOutput | null;
 }
 
-interface BriefResult {
+export interface ExpectedOutput {
+  type: "numeric" | "nonEmpty" | "regex" | "contains" | "none";
+  pattern?: string;
+  value?: string;
+  allLines?: boolean;
+  match?: boolean;
+}
+
+export interface BriefResult {
   id: string;
   lang: string;
   file: string;
@@ -24,20 +34,95 @@ interface BriefResult {
   peakRAMMb: number;
   status: "pass" | "fail" | "error";
   error?: string;
-  outputSummary?: string;
 }
 
-interface EvalReport {
+export interface EvalReport {
   model: string;
   provider: string;
+  judgeProvider: string;
+  judgeModel: string;
   totalBriefs: number;
   passedBriefs: number;
   passRate: number;
+  compilePassRate: number;
+  execPassRate: number;
+  judgePassRate: number;
   averageFixIterations: number;
   totalTimeMs: number;
   averageTimeMs: number;
   peakRAMMb: number;
   perBrief: BriefResult[];
+}
+
+export function evaluateDeterministic(out: string, code: string, expected: ExpectedOutput | null): { ok: boolean; reason: string } {
+  const trimmedOut = out.trim();
+
+  if (!expected) {
+    return { ok: true, reason: "" };
+  }
+
+  if (expected.type === "numeric") {
+    if (/^[-+]?\d+(\.\d+)?$/.test(trimmedOut)) {
+      return { ok: true, reason: "" };
+    }
+    return { ok: false, reason: "expected a numeric output" };
+  }
+
+  if (expected.type === "nonEmpty") {
+    if (trimmedOut.length > 0) {
+      return { ok: true, reason: "" };
+    }
+    return { ok: false, reason: "expected non-empty output" };
+  }
+
+  if (expected.type === "regex") {
+    const re = new RegExp(expected.pattern ?? "", "i");
+    const lines = trimmedOut.split("\n").map(l => l.trim()).filter(l => l.length > 0);
+
+    if (expected.allLines) {
+      if (lines.length === 0) {
+        return { ok: false, reason: "expected non-empty output" };
+      }
+      if (!lines.every(l => re.test(l))) {
+        return { ok: false, reason: "not all output lines match expected pattern" };
+      }
+    }
+
+    if (expected.match) {
+      const alternatives = expected.pattern!.split("|").map(p => p.trim());
+      if (!alternatives.every(alt => new RegExp(alt, "i").test(trimmedOut))) {
+        return { ok: false, reason: "not all required patterns present in output" };
+      }
+    }
+
+    if (!expected.allLines && !expected.match && re.test(trimmedOut)) {
+      return { ok: true, reason: "" };
+    }
+
+    if (expected.allLines || expected.match) {
+      return { ok: true, reason: "" };
+    }
+
+    return { ok: false, reason: "output does not match expected pattern" };
+  }
+
+  if (expected.type === "contains") {
+    if (trimmedOut.includes(expected.value ?? "")) {
+      return { ok: true, reason: "" };
+    }
+    return { ok: false, reason: "expected output does not contain required value" };
+  }
+
+  if (expected.type === "none") {
+    return { ok: true, reason: "" };
+  }
+
+  return { ok: true, reason: "" };
+}
+
+export function evaluateCheckDeterministic(out: string, expected: ExpectedOutput | null): boolean {
+  const det = evaluateDeterministic(out, "", expected);
+  return det.ok;
 }
 
 export async function loadBriefs(): Promise<Brief[]> {
@@ -47,17 +132,18 @@ export async function loadBriefs(): Promise<Brief[]> {
   const briefs: Brief[] = [];
   for (const d of dirs) {
     const path = `${import.meta.dir}/briefs/${d}/brief.txt`;
+    const expectedPath = `${import.meta.dir}/briefs/${d}/expected.json`;
     try {
       const text = await Bun.file(path).text();
       const lang = detectLang(d, text);
       const file = detectFile(d);
-      briefs.push({
-        id: d,
-        lang,
-        brief: text,
-        file,
-        expected: null,
-      });
+      let expected: ExpectedOutput | null = null;
+      try {
+        expected = JSON.parse(await Bun.file(expectedPath).text()) as ExpectedOutput;
+      } catch {
+        expected = null;
+      }
+      briefs.push({ id: d, lang, brief: text, file, expected });
     } catch {}
   }
   return briefs;
@@ -66,16 +152,11 @@ export async function loadBriefs(): Promise<Brief[]> {
 export function detectLang(dir: string, _text: string): string {
   const prefix = dir.split("-")[0];
   switch (prefix) {
-    case "1": case "2": case "12": case "13": case "14": case "26": case "27":
-      return "c";
-    case "3": case "4": case "15": case "16": case "17": case "22": case "23": case "24": case "25": case "28":
-      return "python";
-    case "5": case "6": case "18": case "19":
-      return "nodered";
-    case "7": case "8": case "20": case "21": case "29": case "30":
-      return "tcl";
-    default:
-      return "python";
+    case "1": case "2": case "12": case "13": case "14": case "26": case "27": return "c";
+    case "3": case "4": case "15": case "16": case "17": case "22": case "23": case "24": case "25": case "28": return "python";
+    case "5": case "6": case "18": case "19": return "nodered";
+    case "7": case "8": case "20": case "21": case "29": case "30": return "tcl";
+    default: return "python";
   }
 }
 
@@ -116,15 +197,14 @@ export function detectFile(dir: string): string {
   }
 }
 
-interface Provider {
+export interface Provider {
   name: string;
   model: string;
   generateDraft(brief: string): Promise<Draft>;
-  evaluateCheck(output: string, question: string, code: string, lang: string): Promise<boolean>;
-  getEvaluationReport(): Promise<EvalReport | null>;
+  evaluateCheck(output: string, question: string, code: string, expected: ExpectedOutput | null): Promise<boolean>;
 }
 
-class OpenAIProvider implements Provider {
+export class OpenAICompatibleProvider implements Provider {
   private baseUrl: string;
   private apiKey: string | undefined;
 
@@ -182,7 +262,10 @@ ${brief}`;
     return JSON.parse(content);
   }
 
-  async evaluateCheck(output: string, question: string, code: string, _lang: string): Promise<boolean> {
+  async evaluateCheck(output: string, question: string, code: string, expected: ExpectedOutput | null): Promise<boolean> {
+    const det = evaluateDeterministic(output, code, expected);
+    if (!det.ok) return false;
+
     const prompt = `You grade lab programs. Compare the question, code, and output. Return JSON: {"pass": true|false, "reason": "short reason"}
 Question: ${question}
 Code: ${code}
@@ -212,13 +295,9 @@ Output: ${output.slice(0, 3000)}`;
       return false;
     }
   }
-
-  async getEvaluationReport(): Promise<EvalReport | null> {
-    return null;
-  }
 }
 
-class GeminiProvider implements Provider {
+export class GeminiProvider implements Provider {
   name: string;
   model: string;
 
@@ -235,7 +314,10 @@ class GeminiProvider implements Provider {
     return draft(dir);
   }
 
-  async evaluateCheck(output: string, question: string, code: string, _lang: string): Promise<boolean> {
+  async evaluateCheck(output: string, question: string, code: string, expected: ExpectedOutput | null): Promise<boolean> {
+    const det = evaluateDeterministic(output, code, expected);
+    if (!det.ok) return false;
+
     const { gemini } = await import("../src/draft");
     const verdicts = {
       type: "object",
@@ -250,10 +332,6 @@ class GeminiProvider implements Provider {
     );
     return result.pass;
   }
-
-  async getEvaluationReport(): Promise<EvalReport | null> {
-    return null;
-  }
 }
 
 function samplePeakRAM<T>(fn: () => Promise<T>): Promise<{ result: T; peakRAMMb: number }> {
@@ -266,7 +344,7 @@ function samplePeakRAM<T>(fn: () => Promise<T>): Promise<{ result: T; peakRAMMb:
   return fn().then((result) => { stop(); return { result, peakRAMMb: peakRAM }; }).catch((e) => { stop(); throw e; });
 }
 
-async function runBrief(provider: Provider, brief: Brief): Promise<BriefResult> {
+async function runBrief(provider: Provider, judge: Provider, brief: Brief): Promise<BriefResult> {
   const start = Date.now();
   let fixIterations = 0;
 
@@ -336,7 +414,7 @@ async function runBrief(provider: Provider, brief: Brief): Promise<BriefResult> 
         if (allPassed) {
           for (const r of resultsCopy) {
             if (r.ok) {
-              const passed = await provider.evaluateCheck(r.out, r.question, r.code, r.lang);
+              const passed = await judge.evaluateCheck(r.out, r.question, r.code, brief.expected);
               if (!passed) {
                 judgePass = false;
                 break;
@@ -363,7 +441,6 @@ async function runBrief(provider: Provider, brief: Brief): Promise<BriefResult> 
         totalTimeMs: Date.now() - start,
         peakRAMMb,
         status: (innerResult.compilePass && innerResult.execPass && innerResult.judgePass) ? "pass" : "fail",
-        outputSummary: "",
       };
     } finally {
       await down(env);
@@ -385,7 +462,7 @@ async function runBrief(provider: Provider, brief: Brief): Promise<BriefResult> 
   }
 }
 
-function generateReport(provider: Provider, model: string, results: BriefResult[]): string {
+function generateReport(provider: Provider, judge: Provider, model: string, results: BriefResult[]): string {
   const total = results.length;
   const passed = results.filter(r => r.status === "pass").length;
   const passRate = total > 0 ? (passed / total) * 100 : 0;
@@ -400,19 +477,23 @@ function generateReport(provider: Provider, model: string, results: BriefResult[
 
   let md = `# Evaluation Report: ${model}\n\n`;
   md += `Provider: ${provider.name}\n`;
+  md += `Judge Provider: ${judge.name}\n`;
+  md += `Model: ${model}\n`;
+  md += `Judge Model: ${judge.model}\n`;
   md += `Date: ${new Date().toISOString()}\n`;
   md += `Total briefs: ${total}\n\n`;
 
   md += "## Metrics\n\n";
   md += "| Metric | Value |\n";
   md += "| --- | --- |\n";
-  md += `| Compile/run pass rate | ${compilePass}/${total} (${passRate.toFixed(1)}%) |\n`;
-  md += `| Execution pass rate | ${execPass}/${total} |\n`;
-  md += `| Judge pass rate | ${judgePass}/${total} |\n`;
+  md += `| Compile pass rate | ${compilePass}/${total} (${total > 0 ? (compilePass / total * 100).toFixed(1) : "0.0"}%) |\n`;
+  md += `| Execution pass rate | ${execPass}/${total} (${total > 0 ? (execPass / total * 100).toFixed(1) : "0.0"}%) |\n`;
+  md += `| Judge pass rate | ${judgePass}/${total} (${total > 0 ? (judgePass / total * 100).toFixed(1) : "0.0"}%) |\n`;
+  md += `| Overall pass rate | ${passed}/${total} (${passRate.toFixed(1)}%) |\n`;
   md += `| Average fix iterations | ${avgFix.toFixed(2)} |\n`;
   md += `| Total wall time | ${(totalTime / 1000).toFixed(1)}s |\n`;
   md += `| Average wall time per brief | ${(avgTime / 1000).toFixed(1)}s |\n`;
-  md += `| Peak RAM | ${peakRAM.toFixed(1)} MB |\n\n`;
+  md += `| Peak RSS memory (harness process) | ${peakRAM.toFixed(1)} MB |\n\n`;
 
   md += "## Per-Brief Results\n\n";
   md += "| Brief | Lang | Compile | Exec | Judge | Fix Iters | Time (s) | Status | Error |\n";
@@ -450,11 +531,21 @@ async function main() {
     process.exit(1);
   }
 
+  const judgeName = process.env.JUDGE_PROVIDER ?? "gemini";
+  const judgeModel = process.env.JUDGE_MODEL ?? "gemini-3.5-flash";
+
   let provider: Provider;
   if (providerName === "gemini") {
     provider = new GeminiProvider("gemini", modelName);
   } else {
-    provider = new OpenAIProvider(providerName, modelName);
+    provider = new OpenAICompatibleProvider(providerName, modelName);
+  }
+
+  let judge: Provider;
+  if (judgeName === "gemini") {
+    judge = new GeminiProvider(judgeName, judgeModel);
+  } else {
+    judge = new OpenAICompatibleProvider(judgeName, judgeModel);
   }
 
   const briefs = await loadBriefs();
@@ -463,17 +554,37 @@ async function main() {
   const results: BriefResult[] = [];
   for (const brief of briefs) {
     console.log(`Running ${brief.id}...`);
-    const result = await runBrief(provider, brief);
+    const result = await runBrief(provider, judge, brief);
     results.push(result);
     console.log(`  ${result.status} (fixes: ${result.fixIterations}, time: ${(result.totalTimeMs / 1000).toFixed(1)}s)`);
     if (result.error) console.log(`  error: ${result.error}`);
   }
 
-  const report = generateReport(provider, modelName, results);
+  const report = generateReport(provider, judge, modelName, results);
   const safeModel = modelName.replace(/[^a-zA-Z0-9]/g, "-");
   const reportPath = `${import.meta.dir}/report-${safeModel}.md`;
   await Bun.write(reportPath, report);
   console.log(`Report written to ${reportPath}`);
+
+  const passed = results.filter(r => r.status === "pass").length;
+  const passRate = results.length > 0 ? (passed / results.length) * 100 : 0;
+  const avgFix = results.length > 0 ? results.reduce((sum, r) => sum + r.fixIterations, 0) / results.length : 0;
+  const totalTime = results.reduce((sum, r) => sum + r.totalTimeMs, 0);
+  const peakRAM = Math.max(...results.map(r => r.peakRAMMb), 0);
+
+  storeModelEval({
+    model: modelName,
+    provider: providerName,
+    passRate,
+    totalBriefs: results.length,
+    passedBriefs: passed,
+    averageFixIterations: avgFix,
+    totalTimeMs: totalTime,
+    peakRAMMb: Math.round(peakRAM),
+    updatedAt: Date.now(),
+  });
+
+  console.log(`Stored evaluation record for ${providerName}/${modelName}: ${passRate.toFixed(1)}% pass rate`);
 }
 
 if (import.meta.main) {

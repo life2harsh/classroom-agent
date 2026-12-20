@@ -1,5 +1,13 @@
-import { test, expect } from "bun:test";
+import { test, expect, beforeEach, afterEach } from "bun:test";
 import { loadBriefs, detectLang, detectFile } from "../run";
+
+beforeEach(() => {
+  process.env.FORCE_TEST_DB = `${import.meta.dir}/.test-db.sqlite`;
+});
+
+afterEach(() => {
+  delete process.env.FORCE_TEST_DB;
+});
 
 test("briefs load successfully", async () => {
   const briefs = await loadBriefs();

@@ -1,26 +1,4 @@
-import { Database } from "bun:sqlite";
-import { cfg } from "./auth";
-
-export const db = new Database(`${cfg}/agent.db`, { create: true });
-db.run("pragma journal_mode = wal");
-db.run(`create table if not exists courses (id text primary key, name text, tracked int default 0)`);
-db.run(`create table if not exists work (
-  id text primary key, course text, sub text, title text, due text, late int,
-  link text, brief text, lang text, status text default 'new', pdf text, seen int default (unixepoch()))`);
-for (const [t, c] of [["work", "file text"], ["courses", "posted int"], ["courses", "done int"], ["courses", "overdue int"]])
-  if (!db.query("select 1 from pragma_table_info(?) where name = ?").get(t!, c!.split(" ")[0]!)) db.run(`alter table ${t} add column ${c}`);
-db.run(`create table if not exists model_eval (
-  model text not null,
-  provider text not null,
-  pass_rate real not null,
-  total_briefs int not null,
-  passed_briefs int not null,
-  average_fix_iterations real not null,
-  total_time_ms int not null,
-  peak_ram_mb int not null,
-  updated_at int not null,
-  primary key (model, provider)
-)`);
+import { db } from "./db";
 
 export type ModelEvalRecord = {
   model: string;
@@ -92,8 +70,6 @@ export function getModelEval(model: string, provider: string): ModelEvalRecord |
 }
 
 export function isModelReliable(model: string, provider: string): boolean {
-  if (provider === "gemini") return true;
-
   const record = getModelEval(model, provider);
   if (!record) return false;
   if (!Number.isFinite(record.passRate) || record.passRate < 0 || record.passRate > 100) return false;
