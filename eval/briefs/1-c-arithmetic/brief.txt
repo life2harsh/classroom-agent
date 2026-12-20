@@ -1,0 +1,11 @@
+Read two integers from standard input and print their sum, difference, product, and quotient (integer division). The program should handle division by zero gracefully by printing "Error: division by zero" instead of crashing.
+
+Requirements:
+- Read two integers from stdin (space-separated on one line)
+- Print sum, difference, product, quotient on separate lines
+- Format: "sum: X\ndifference: Y\nproduct: Z\nquotient: W\n"
+- If second integer is 0, print "Error: division by zero\n" instead
+- Program must compile and run within 5 seconds
+- Language: C
+
+File: arithmetic.c

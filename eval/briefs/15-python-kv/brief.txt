@@ -1,0 +1,10 @@
+Write a Python program that starts an HTTP service on port 8082 with a /store endpoint that accepts POST data and stores it in memory, and a /retrieve endpoint that returns all stored data. The service should run for 10 seconds.
+
+Requirements:
+- Start HTTP server on port 8082
+- POST /store accepts data and stores in memory
+- GET /retrieve returns all stored data
+- Service runs for 10 seconds then shuts down
+- Language: Python
+
+File: kv-service.py

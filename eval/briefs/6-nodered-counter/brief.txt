@@ -1,0 +1,11 @@
+Create a Node-RED flow that counts how many times an inject node has fired. The flow should have an inject node (fires once on startup), a function node that increments a counter, and a debug node that outputs the current count. After 5 injects, the count should be 5.
+
+Requirements:
+- Complete flows.json array
+- inject node fires once on startup
+- function node increments counter
+- debug node outputs count
+- Flow must produce count of 5 within 10 seconds
+- Language: Node-RED
+
+File: counter.json

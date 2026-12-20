@@ -1,0 +1,11 @@
+Write a Python program that reads a CSV file path from command line arguments, parses the CSV, and prints the sum of values in a specified column. The column name should be passed as a second command line argument.
+
+Requirements:
+- Read CSV file path and column name from command line
+- Parse CSV file
+- Sum values in the specified column
+- Handle missing column gracefully
+- Program must complete within 5 seconds
+- Language: Python
+
+File: csv-sum.py

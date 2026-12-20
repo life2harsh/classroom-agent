@@ -1,0 +1,10 @@
+Create a Node-RED flow with two inject nodes firing on startup: one sending the number 100 and another sending the number 200. A function node should add them together and output the result to a debug node.
+
+Requirements:
+- Complete flows.json array
+- Two inject nodes firing on startup with values 100 and 200
+- function node adds them together
+- debug node outputs result 300
+- Language: Node-RED
+
+File: adder.json

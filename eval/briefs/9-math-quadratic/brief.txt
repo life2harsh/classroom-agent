@@ -1,0 +1,14 @@
+Solve quadratic equations: given coefficients a, b, c, compute the roots of ax^2 + bx + c = 0. The program should handle all cases: two real roots, one real root, or complex roots.
+
+Requirements:
+- Read coefficients a, b, c from stdin (one per line)
+- Compute discriminant d = b^2 - 4ac and roots
+- Handle two distinct real roots (d > 0): print "Root 1: X" and "Root 2: X"
+- Handle one real root (d = 0): print "Root: X"
+- Handle complex roots (d < 0): print as "X + Yi" format
+- If a = 0, print "Error: not a quadratic equation"
+- Print roots clearly labeled
+- Program must complete within 5 seconds
+- Language: Python
+
+File: quadratic.py

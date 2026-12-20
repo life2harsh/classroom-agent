@@ -1,0 +1,11 @@
+Create a Node-RED flow that reads a simulated sensor value from a function node (simulating temperature between 20-30 degrees), sends it to a debug node, and also sends a warning to another debug node if the temperature exceeds 25 degrees. The inject node fires once on startup.
+
+Requirements:
+- Complete flows.json array
+- inject node fires on startup
+- function node simulates sensor value
+- debug node outputs the value
+- second debug node outputs warning if > 25 degrees
+- Language: Node-RED
+
+File: sensor.json

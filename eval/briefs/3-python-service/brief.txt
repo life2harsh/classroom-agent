@@ -1,0 +1,12 @@
+Start a simple HTTP service on port 8080 that responds "Hello, World!" to GET requests on the root path ("/"). The service should run for exactly 10 seconds and then shut down gracefully.
+
+Requirements:
+- Start HTTP server on port 8080
+- Respond with "Hello, World!" to GET "/"
+- Run for exactly 10 seconds then shut down gracefully
+- Must be able to test with curl or similar
+- Program must execute and produce output within 15 seconds
+- The service must actually work (return correct response)
+- Language: Python
+
+File: service.py

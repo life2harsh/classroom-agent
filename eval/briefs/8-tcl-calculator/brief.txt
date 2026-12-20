@@ -1,0 +1,11 @@
+Write a Tcl script that implements a simple calculator. The script should read two numbers and an operator (+, -, *, /) from command line arguments and print the result. Handle division by zero.
+
+Requirements:
+- Read two numbers and operator from command line
+- Perform the operation and print result
+- Handle division by zero with error message
+- Script must execute and produce output within 5 seconds
+- Invalid operator should print "Error: invalid operator"
+- Language: Tcl
+
+File: calculator.tcl

@@ -1,0 +1,9 @@
+Write a Python program that starts an HTTP service on port 8083 with a /health endpoint that returns "OK" with status 200. The service should run for 10 seconds and then shut down gracefully.
+
+Requirements:
+- Start HTTP server on port 8083
+- GET /health returns "OK"
+- Service runs for 10 seconds then shuts down
+- Language: Python
+
+File: health.py

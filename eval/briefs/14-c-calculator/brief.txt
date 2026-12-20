@@ -1,0 +1,11 @@
+Write a C program that implements a simple calculator reading two integers and an operator (+, -, *, /) from stdin and printing the result. Handle division by zero and invalid operators.
+
+Requirements:
+- Read two integers and an operator from stdin
+- Perform arithmetic operation
+- Handle division by zero: print "Error: division by zero"
+- Handle invalid operator: print "Error: invalid operator"
+- Program must compile and run within 5 seconds
+- Language: C
+
+File: calc.c

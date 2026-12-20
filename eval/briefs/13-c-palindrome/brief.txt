@@ -1,0 +1,10 @@
+Write a C program that reads a string from stdin and checks if it is a palindrome (reads the same forwards and backwards, ignoring case). Print "Palindrome" or "Not a palindrome" accordingly.
+
+Requirements:
+- Read a string from stdin
+- Check if palindrome ignoring case
+- Print "Palindrome" or "Not a palindrome"
+- Program must compile and run within 5 seconds
+- Language: C
+
+File: palindrome.c

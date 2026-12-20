@@ -1,0 +1,10 @@
+Write a program that reads a string from stdin and checks if it contains balanced parentheses (), [], {}. Print "Balanced" or "Not balanced" accordingly.
+
+Requirements:
+- Read a string from stdin
+- Check balanced parentheses (), [], {}
+- Print "Balanced" or "Not balanced"
+- Program must complete within 5 seconds
+- Language: Python
+
+File: balanced.py

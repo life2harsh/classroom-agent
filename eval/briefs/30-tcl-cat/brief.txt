@@ -1,0 +1,11 @@
+Write a Tcl script that reads a file path from command line arguments, reads the file content, and prints the content to stdout. Handle file not found and permission errors gracefully.
+
+Requirements:
+- Read file path from command line argument
+- Read file content
+- Print content to stdout
+- Handle file not found gracefully
+- Program must execute within 5 seconds
+- Language: Tcl
+
+File: cat.tcl

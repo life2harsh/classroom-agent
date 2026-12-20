@@ -1,0 +1,11 @@
+Write a C program that reads a positive integer n from stdin and prints a right-angled triangle of asterisks with n rows. Row i should have i asterisks. Handle invalid input gracefully.
+
+Requirements:
+- Read positive integer n from stdin
+- Print right-angled triangle of asterisks
+- Row i has i asterisks
+- Handle invalid input gracefully
+- Program must compile and run within 5 seconds
+- Language: C
+
+File: triangle.c

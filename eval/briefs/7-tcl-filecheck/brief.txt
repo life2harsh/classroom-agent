@@ -1,0 +1,11 @@
+Write a Tcl script that reads a file path from command line arguments, checks if the file exists, and prints "File exists: <path>" if it does, or "File not found: <path>" if it doesn't. The script should handle both absolute and relative paths.
+
+Requirements:
+- Accept file path as command line argument
+- Check if file exists using file exists command
+- Print appropriate message based on existence
+- Script must execute and produce output within 5 seconds
+- Handle edge cases: no arguments, invalid path
+- Language: Tcl
+
+File: filecheck.tcl

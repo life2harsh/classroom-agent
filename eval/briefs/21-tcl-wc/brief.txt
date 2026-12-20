@@ -1,0 +1,11 @@
+Write a Tcl script that reads a text file path from command line arguments, counts the number of lines, words, and characters in the file, and prints all three counts. Handle file not found gracefully.
+
+Requirements:
+- Read text file path from command line argument
+- Count lines, words, characters
+- Print all three counts clearly labeled
+- Handle file not found gracefully
+- Program must execute within 5 seconds
+- Language: Tcl
+
+File: wc.tcl

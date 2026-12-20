@@ -37,7 +37,7 @@ export async function exec(dir: string, i: Item, env: Env): Promise<Result> {
   return { ...i, out, ok: (await p.exited) === 0, shots };
 }
 
-async function execAll(dir: string, items: Item[], env: Env) {
+export async function execAll(dir: string, items: Item[], env: Env) {
   const apps = items.filter(i => i.lang === "android");
   const built = apps.length ? await runAndroid(dir, apps).catch(e => new Map(apps.map(i => [i.n, { out: (e as Error).message, ok: false, shots: [] as string[] }]))) : new Map();
   const out: Result[] = [];
@@ -93,6 +93,7 @@ async function check(res: Result[], passed: Set<string>) {
   const v = await gemini<{ items: { n: string; pass: boolean; reason: string }[] }>([{ role: "user", parts: [{ text:
     ran.map(r => `## ${r.n}\n${r.question}\n--- code\n${r.code}\n--- output\n${r.out.slice(0, 3000)}`).join("\n\n") }] }], verdicts, judge);
   for (const x of v.items) x.pass ? passed.add(x.n) : flags.set(x.n, x.reason);
+
   return flags;
 }
 

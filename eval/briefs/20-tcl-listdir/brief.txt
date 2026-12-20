@@ -1,0 +1,11 @@
+Write a Tcl script that reads a directory path from command line arguments, lists all files in that directory, and prints each filename on a separate line. Handle the case where the directory does not exist.
+
+Requirements:
+- Read directory path from command line argument
+- List all files in the directory
+- Print each filename on a separate line
+- Handle non-existent directory gracefully
+- Program must execute within 5 seconds
+- Language: Tcl
+
+File: listdir.tcl
