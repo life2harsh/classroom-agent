@@ -114,9 +114,50 @@ The **Lab file** card in each course tab builds one PDF: a cover (institute, dep
 
 Set `WA_NOTIFY_URL` (and `WA_NOTIFY_TOKEN`) and the agent sends `POST {text, pdf?, name?}` (PDF as base64) when a draft is ready or fails, when a new assignment shows up, and after each submission. A bot can relay your replies to `POST /api/wa {"text": "list"}` (same bearer token as the panel) and send back the text response. Commands: `stats`, `list`, `list all`, `draft N`, `redo N`, `approve N`, `reject N`, `pdf N`, `sync`.
 
-### Using it from another machine
+### Local Model Evaluation Harness
 
-Keep `HOST=127.0.0.1` and put HTTPS in front with a reverse proxy (nginx, Caddy, Cloudflare Tunnel). Never expose it without a `QUEUE_TOKEN`.
+The project includes an evaluation harness in `eval/` supporting ~30 realistic assignment briefs covering C programming, Python with services, Node-RED, Tcl, and Mathematics.
+
+#### Preparing Ollama or Llama-server
+1. Install Ollama (<https://ollama.com>) or llama-server.
+2. Pull required local models:
+   ```sh
+   ollama pull qwen2.5-coder:7b-instruct-q4_K_M
+   ollama pull qwen2.5-coder:14b-instruct-q4_K_M
+   ollama pull llama3.1:8b-instruct
+   ```
+3. Start local server:
+   ```sh
+   ollama serve
+   ```
+
+#### Configuring Local Model Providers
+Configure via environment variables:
+- `EVAL_PROVIDER=openai` (or `gemini`)
+- `EVAL_MODEL=qwen2.5-coder:7b-instruct-q4_K_M`
+- `EVAL_API_BASE=http://localhost:11434/v1`
+- `EVAL_THRESHOLD=70` (minimum pass-rate percentage required for automatic review status)
+
+#### Running Evaluations
+- Run local model evaluation:
+  ```sh
+  bun eval/run.ts --provider openai --model qwen2.5-coder:7b-instruct-q4_K_M
+  ```
+- Run Gemini evaluation:
+  ```sh
+  bun eval/run.ts --provider gemini --model gemini-3.5-flash
+  ```
+
+#### Evaluation Metrics & Reports
+Generated reports are saved as `eval/report-<model>.md` containing a metrics table:
+- **Compile/run pass rate**: Percentage of briefs successfully compiled or executed.
+- **Judge pass rate**: Percentage of briefs passing correctness evaluation.
+- **Average fix iterations**: Average number of fix-loop iterations.
+- **Wall time**: Total and average execution time.
+- **Peak RAM**: Maximum observed memory usage.
+
+#### Reliability Thresholds
+Models must meet or exceed the configurable `EVAL_THRESHOLD` (default 70%) to automatically mark assignments as `review`. Assignments processed by models below this threshold or without a valid evaluation report are marked as `review (unverified)`. Gemini models are backward-compatible and always trusted.
 
 ## Reference
 

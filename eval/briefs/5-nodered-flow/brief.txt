@@ -1,0 +1,11 @@
+Create a Node-RED flow that has an inject node (fires once on startup), a function node that adds 42 to a msg.payload value, and a debug node that outputs the result. The flow should start automatically and produce output within 10 seconds.
+
+Requirements:
+- Complete flows.json array with inject, function, and debug nodes
+- inject node fires on startup
+- function node adds 42 to msg.payload
+- debug node outputs the result
+- Flow must start and produce output within 10 seconds
+- Language: Node-RED
+
+File: flow.json

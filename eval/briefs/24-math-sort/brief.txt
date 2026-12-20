@@ -1,0 +1,11 @@
+Write a program that reads a list of integers from stdin (space-separated on one line) and prints them sorted in ascending order, space-separated on one line. Handle invalid input gracefully.
+
+Requirements:
+- Read integers from stdin (space-separated)
+- Sort in ascending order
+- Print sorted integers space-separated on one line
+- Handle invalid input: print "Error: invalid input"
+- Program must complete within 5 seconds
+- Language: Python
+
+File: sort.py

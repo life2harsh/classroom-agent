@@ -1,0 +1,10 @@
+Write a program that generates the Fibonacci sequence up to a given number n. Read n from stdin and print the Fibonacci sequence F(0) through F(n), one per line. Handle n < 0 by printing an error.
+
+Requirements:
+- Read integer n from stdin
+- Print F(0) through F(n), one per line
+- Handle n < 0: print "Error: invalid input"
+- Program must complete within 5 seconds
+- Language: Python
+
+File: fibonacci.py

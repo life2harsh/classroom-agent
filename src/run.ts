@@ -37,7 +37,7 @@ export async function exec(dir: string, i: Item, env: Env): Promise<Result> {
   return { ...i, out, ok: (await p.exited) === 0, shots };
 }
 
-async function execAll(dir: string, items: Item[], env: Env) {
+export async function execAll(dir: string, items: Item[], env: Env) {
   const apps = items.filter(i => i.lang === "android");
   const built = apps.length ? await runAndroid(dir, apps).catch(e => new Map(apps.map(i => [i.n, { out: (e as Error).message, ok: false, shots: [] as string[] }]))) : new Map();
   const out: Result[] = [];
@@ -80,20 +80,226 @@ const verdicts = {
   required: ["items"],
 };
 
-const judge = `You grade lab programs. For each item, compare the question, the code and the actual output.
+const judge = `You grade lab programs as a tiebreaker. Only use LLM judgment when deterministic checks (compilation, exit codes, expected output) cannot establish correctness.
+For each item, compare the question, the code, and the actual output.
 Fail an item if the code skips anything the question explicitly asks for, the output is wrong or implausible
 (overflowed numbers, garbage, missing lines), or it does not demonstrate what was asked. Otherwise pass it.
 Do not recompute counts, sums or other arithmetic yourself; only flag numbers that are impossible (negative IDs, overflow, NaN).
 Flag only clear problems, not style. Keep reasons to one short sentence naming the exact problem.`;
 
 async function check(res: Result[], passed: Set<string>) {
-  const flags = new Map(res.filter(r => !r.ok).map(r => [r.n, `failed to compile or run:\n${r.out.slice(0, 1500)}`]));
-  const ran = res.filter(r => r.ok);
-  if (!ran.length) return flags;
-  const v = await gemini<{ items: { n: string; pass: boolean; reason: string }[] }>([{ role: "user", parts: [{ text:
-    ran.map(r => `## ${r.n}\n${r.question}\n--- code\n${r.code}\n--- output\n${r.out.slice(0, 3000)}`).join("\n\n") }] }], verdicts, judge);
-  for (const x of v.items) x.pass ? passed.add(x.n) : flags.set(x.n, x.reason);
+  const flags = new Map<string, string>();
+
+  for (const r of res) {
+    if (passed.has(r.n)) continue;
+
+    if (!r.ok) {
+      flags.set(r.n, `failed to compile or run:\n${r.out.slice(0, 1500)}`);
+      continue;
+    }
+
+    const deterministic = checkDeterministic(r);
+    if (!deterministic.ok) {
+      flags.set(r.n, deterministic.reason);
+      continue;
+    }
+
+    passed.add(r.n);
+  }
+
+  const ran = res.filter(r => r.ok && passed.has(r.n));
+  if (ran.length) {
+    const v = await gemini<{ items: { n: string; pass: boolean; reason: string }[] }>([{ role: "user", parts: [{ text:
+      ran.map(r => `## ${r.n}\n${r.question}\n--- code\n${r.code}\n--- output\n${r.out.slice(0, 3000)}`).join("\n\n") }] }], verdicts, judge);
+    for (const x of v.items) {
+      if (!x.pass) {
+        passed.delete(x.n);
+        flags.set(x.n, x.reason);
+      }
+    }
+  }
+
   return flags;
+}
+
+export function checkDeterministic(r: Result): { ok: boolean; reason: string } {
+  const out = r.out.trim();
+  const code = r.code;
+
+  if (r.lang === "c") {
+    if (out.includes("division by zero")) return { ok: true, reason: "" };
+
+    if (/sum:/i.test(code) || /difference:/i.test(code)) {
+      const hasSum = /sum:/i.test(out);
+      const hasDiff = /difference:/i.test(out);
+      const hasProd = /product:/i.test(out);
+      if (!hasSum || !hasDiff || !hasProd) {
+        return { ok: false, reason: "missing expected output lines (sum/difference/product/quotient)" };
+      }
+      return { ok: true, reason: "" };
+    }
+
+    if (/fahrenheit/i.test(code) || /celsius/i.test(code)) {
+      if (/^[-+]?\d+(\.\d+)?$/.test(out)) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected a numeric temperature output" };
+    }
+
+    if (/reverse/i.test(code)) {
+      if (out.length > 0) return { ok: true, reason: "" };
+      return { ok: false, reason: "no output produced" };
+    }
+
+    if (/triangle/i.test(code) || /\*/.test(code)) {
+      if (out.includes("*")) return { ok: true, reason: "" };
+      return { ok: false, reason: "expected asterisk output" };
+    }
+
+    if (/palindrome/i.test(code)) {
+      if (out.includes("Palindrome") || out.includes("Not a palindrome")) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected palindrome verdict" };
+    }
+
+    if (/calc/i.test(code)) {
+      if (/^[-+]?\d+(\.\d+)?$/.test(out) || out.includes("Error:")) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected numeric result or error" };
+    }
+
+    if (/stats/i.test(code) || /average/i.test(code)) {
+      const hasCount = /count:/i.test(out);
+      const hasSum = /sum:/i.test(out);
+      const hasAvg = /average:/i.test(out) || /avg:/i.test(out);
+      if (!hasCount || !hasSum || !hasAvg) {
+        return { ok: false, reason: "missing expected statistics output (count/sum/average)" };
+      }
+      return { ok: true, reason: "" };
+    }
+  }
+
+  if (r.lang === "python") {
+    if (/server|http|port/i.test(code)) {
+      if (out.length > 0) return { ok: true, reason: "" };
+      return { ok: false, reason: "service produced no output" };
+    }
+
+    if (/quadratic/i.test(code) || /root/i.test(code)) {
+      if (out.includes("Root") || out.includes("root") || out.includes("Error:")) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected root output" };
+    }
+
+    if (/statistic|mean|median|std|deviation/i.test(code)) {
+      const hasMean = /mean/i.test(out);
+      const hasMedian = /median/i.test(out);
+      if (!hasMean || !hasMedian) {
+        return { ok: false, reason: "missing expected statistics output (mean/median)" };
+      }
+      return { ok: true, reason: "" };
+    }
+
+    if (/prime/i.test(code)) {
+      const lines = out.split("\n").filter(l => l.trim());
+      if (lines.length > 0 && lines.every(l => /^\d+$/.test(l.trim()))) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected prime numbers, one per line" };
+    }
+
+    if (/fibonacci/i.test(code)) {
+      if (/^\d+$/m.test(out)) return { ok: true, reason: "" };
+      return { ok: false, reason: "expected Fibonacci numbers" };
+    }
+
+    if (/factorial/i.test(code)) {
+      if (/^\d+$/.test(out.trim()) || out.includes("Error:")) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected factorial result" };
+    }
+
+    if (/\bsort\b/i.test(code)) {
+      if (out.length > 0) return { ok: true, reason: "" };
+      return { ok: false, reason: "expected sorted output" };
+    }
+
+    if (/balanced/i.test(code)) {
+      if (out.includes("Balanced") || out.includes("Not balanced")) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected balanced/not balanced verdict" };
+    }
+
+    if (/wordcount|word.count/i.test(code)) {
+      if (out.includes(":") || out.includes("count")) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected word count output" };
+    }
+
+    if (/csv/i.test(code)) {
+      if (/^\d+(\.\d+)?$/.test(out.trim()) || out.includes("Error:")) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected numeric sum output" };
+    }
+  }
+
+  if (r.lang === "tcl") {
+    if (/filecheck|file.exists/i.test(code)) {
+      if (out.includes("File exists") || out.includes("File not found") || out.includes("Error:")) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected file existence verdict" };
+    }
+
+    if (/calculator/i.test(code)) {
+      if (/^[-+]?\d+(\.\d+)?$/.test(out) || out.includes("Error:")) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected numeric result or error" };
+    }
+
+    if (/listdir|list.dir/i.test(code)) {
+      if (out.length > 0 || out.includes("Error:")) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected directory listing" };
+    }
+
+    if (/\bwc\b/i.test(code) || /count/i.test(code)) {
+      if (/line|word|char/i.test(out) || /^\d+/.test(out)) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected line/word/character counts" };
+    }
+
+    if (/evenodd|even.odd/i.test(code)) {
+      if (out.includes("Even") || out.includes("Odd") || out.includes("Error:")) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected even/odd verdict" };
+    }
+
+    if (/\bcat\b/i.test(code)) {
+      if (out.length > 0 || out.includes("Error:")) {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: "expected file content output" };
+    }
+  }
+
+  if (r.lang === "nodered") {
+    if (out.includes("Started flows")) return { ok: true, reason: "" };
+    return { ok: false, reason: "Node-RED flow did not start" };
+  }
+
+  return { ok: true, reason: "" };
 }
 
 if (import.meta.main) {

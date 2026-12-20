@@ -1,0 +1,14 @@
+Read a temperature in Celsius from standard input and convert it to Fahrenheit. The program should validate that the input is a valid number and not below absolute zero (-273.15C).
+
+Requirements:
+- Read a single Celsius temperature from stdin
+- Validate input is a valid number
+- Validate temperature is not below absolute zero (-273.15C)
+- Convert Celsius to Fahrenheit: F = C * 9/5 + 32
+- Print the result with one decimal place
+- If input is invalid, print "Error: invalid temperature"
+- If below absolute zero, print "Error: below absolute zero"
+- Program must compile and run within 5 seconds
+- Language: C
+
+File: temperature.c

@@ -1,0 +1,11 @@
+Write a Tcl script that reads a number from command line arguments and checks if it is even or odd. Print "Even" or "Odd" accordingly. Handle invalid input gracefully.
+
+Requirements:
+- Read number from command line argument
+- Check even or odd
+- Print "Even" or "Odd"
+- Handle invalid input gracefully
+- Program must execute within 5 seconds
+- Language: Tcl
+
+File: evenodd.tcl

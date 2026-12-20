@@ -1,0 +1,11 @@
+Write a Python program that reads lines from stdin and counts the frequency of each word, printing each word and its count sorted by count descending. Words should be case-insensitive and punctuation should be stripped.
+
+Requirements:
+- Read lines from stdin until EOF
+- Count word frequencies case-insensitively
+- Strip punctuation
+- Print word:count sorted by count descending
+- Program must complete within 5 seconds
+- Language: Python
+
+File: wordcount.py

@@ -1,0 +1,11 @@
+Write a C program that reads N from stdin, then reads N integers, and prints them in reverse order, space-separated on one line.
+
+Requirements:
+- Read integer N from stdin
+- Read N integers from stdin
+- Print integers in reverse order, space-separated
+- Handle N = 0: print empty line
+- Program must compile and run within 5 seconds
+- Language: C
+
+File: reverse.c

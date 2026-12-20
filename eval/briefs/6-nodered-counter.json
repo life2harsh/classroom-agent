@@ -1,0 +1,48 @@
+[
+  {
+    "id": "n1",
+    "type": "inject",
+    "name": "Start",
+    "topic": "",
+    "payload": "0",
+    "payloadType": "num",
+    "injectType": "once",
+    "repeat": "",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 0.1,
+    "x": 100,
+    "y": 100,
+    "wires": [["n2"]]
+  },
+  {
+    "id": "n2",
+    "type": "function",
+    "name": "Increment Counter",
+    "func": "context.global.count = (context.global.count || 0) + 1;\nmsg.payload = context.global.count;\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 100,
+    "wires": [["n3"]]
+  },
+  {
+    "id": "n3",
+    "type": "debug",
+    "name": "Count",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 500,
+    "y": 100,
+    "wires": []
+  }
+]

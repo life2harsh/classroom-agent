@@ -7,6 +7,7 @@ import { sh } from "./env";
 import { label, notify } from "./notify";
 import { pdf } from "./pdf";
 import { solve } from "./run";
+import { statusForModel } from "./model-eval";
 import { upload } from "./submit";
 import { pending } from "./tracker";
 
@@ -65,7 +66,7 @@ async function draft(id: string) {
     const r = await solve(id);
     const out = await pdf(id, w.name, w.title);
     const ok = r.items.every(i => i.ok && !i.flag), shots = r.items.reduce((n, i) => n + (i.shots?.length ?? 0), 0), l = label(id)!;
-    set(id, ok ? "review" : "review (unverified)", { pdf: out, lang: r.lang, file: null });
+    set(id, statusForModel("gemini", "gemini", ok), { pdf: out, lang: r.lang, file: null });
     notify(`📚 ${l.course} — ${l.title}\n${ok ? "✓ ready for review" : "⚠ ready for review, some answers unverified"}: ${r.items.filter(i => i.ok).length}/${r.items.length} ran${shots ? `, ${shots} screenshots` : ""}\nca approve ${l.n} · ca redo ${l.n}`, out);
   } catch (e) {
     const msg = (e as Error).message.slice(0, 200), l = label(id)!;

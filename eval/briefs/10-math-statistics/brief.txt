@@ -1,0 +1,14 @@
+Given a dataset of numbers, compute the mean, median, mode, and standard deviation. The program should read numbers from stdin (one per line) and output the statistics.
+
+Requirements:
+- Read numbers from stdin (one per line, end on EOF)
+- Compute mean (average)
+- Compute median (middle value, or average of two middle for even count)
+- Compute mode (most frequent value, or "no unique mode" if tie)
+- Compute standard deviation (population)
+- Output all four statistics clearly labeled
+- Program must complete within 5 seconds
+- Handle edge case: single number input
+- Language: Python
+
+File: statistics.py

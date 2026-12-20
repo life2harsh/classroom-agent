@@ -1,0 +1,12 @@
+Write a program that reads an integer n from stdin and prints the first n prime numbers, each on a new line. The program should handle n >= 1.
+
+Requirements:
+- Read integer n from stdin
+- Print first n prime numbers, one per line
+- Handle n >= 1
+- Program must complete within 5 seconds
+- For n = 1, output should be "2"
+- For n = 5, output should be "2\n3\n5\n7\n11"
+- Language: Python
+
+File: primes.py

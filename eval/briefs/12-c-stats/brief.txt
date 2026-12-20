@@ -1,0 +1,10 @@
+Write a C program that reads a series of integers from stdin (one per line) until EOF and prints the count, sum, average (to 2 decimal places), minimum, and maximum of all numbers read.
+
+Requirements:
+- Read integers from stdin until EOF
+- Print count, sum, average (2 decimal places), minimum, maximum
+- Handle edge case: no input (print "Error: no numbers")
+- Program must compile and run within 5 seconds
+- Language: C
+
+File: stats.c

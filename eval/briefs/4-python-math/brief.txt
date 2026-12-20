@@ -1,0 +1,12 @@
+Start an HTTP service on port 8081 that provides a math endpoint. The endpoint /calculate?expr=<expression> should evaluate a simple arithmetic expression and return the result. Supported operations: +, -, *, /, parentheses. The service should validate that the expression only contains numbers and the allowed operators.
+
+Requirements:
+- Start HTTP server on port 8081
+- GET /calculate?expr=<expr> returns the result or an error
+- Validate expression only contains: digits, +, -, *, /, (, ), whitespace
+- Reject expressions with other characters with "Error: invalid expression"
+- Program must execute and produce output within 15 seconds
+- The service must actually compute and return correct results
+- Language: Python
+
+File: math.py
