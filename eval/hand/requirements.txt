@@ -1,0 +1,6 @@
+numpy>=1.26.0
+pillow>=10.0.0
+pypdfium2>=4.30.0
+torch>=2.2.0
+transformers>=4.40.0
+pix2tex>=0.1.2

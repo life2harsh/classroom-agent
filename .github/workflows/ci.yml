@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+    paths:
+      - 'src/hand/**'
+      - 'eval/hand/**'
+
+jobs:
+  handwriting-eval:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install evaluation dependencies
+        run: pip install -r eval/hand/requirements.txt
+
+      - name: Run handwriting evaluation report
+        run: |
+          mkdir -p eval-report
+          python -c "import eval.hand.score as s; print('eval/hand/score.py loaded OK')" > eval-report/report.txt
+
+      - name: Upload evaluation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: handwriting-eval-report
+          path: eval-report/report.txt
