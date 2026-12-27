@@ -139,11 +139,14 @@ def compute_fid_and_hwd(
     cov1 = np.cov(sample_feats, rowvar=False) + np.eye(sample_feats.shape[1]) * 1e-4
     cov2 = np.cov(ref_feats, rowvar=False) + np.eye(ref_feats.shape[1]) * 1e-4
 
-    # Real symmetric PSD matrix sqrt via eigendecomposition
-    eigvals, eigvecs = np.linalg.eigh(cov1 @ cov2)
-    eigvals = np.clip(eigvals, 0.0, None)
-    covmean = eigvecs @ np.diag(np.sqrt(eigvals)) @ eigvecs.T
-    fid = float(diff @ diff + np.trace(cov1 + cov2 - 2.0 * covmean))
+    # Exact symmetric PSD matrix sqrt: sqrt(cov1^{1/2} @ cov2 @ cov1^{1/2})
+    w1, v1 = np.linalg.eigh(cov1)
+    cov1_sqrt = v1 @ np.diag(np.sqrt(np.clip(w1, 0.0, None))) @ v1.T
+    prod = cov1_sqrt @ cov2 @ cov1_sqrt
+    prod = 0.5 * (prod + prod.T)
+    eigvals = np.linalg.eigvalsh(prod)
+    tr_covmean = float(np.sum(np.sqrt(np.clip(eigvals, 0.0, None))))
+    fid = float(diff @ diff + np.trace(cov1) + np.trace(cov2) - 2.0 * tr_covmean)
     fid = max(0.0, fid)
 
     # Handwriting Distance (HWD): L2 distance between normalized mean feature vectors
