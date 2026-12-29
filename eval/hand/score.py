@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import re
 import sys
 import time
@@ -58,6 +57,31 @@ def compute_cer_wer(pred: str, truth: str) -> tuple[float, float]:
     return round(cer, 4), round(wer, 4)
 
 
+def segment_text_lines(img: Image.Image) -> list[Image.Image]:
+    """Split a page into horizontal text-line crops using ink projection."""
+    gray = np.asarray(img.convert("L"), dtype=np.float32) / 255.0
+    ink = (1.0 - gray) > 0.15
+    row_ink = ink.sum(axis=1)
+    h, w = gray.shape
+    lines: list[Image.Image] = []
+    in_line = False
+    start = 0
+    for y in range(h):
+        if row_ink[y] > 0 and not in_line:
+            in_line = True
+            start = max(0, y - 4)
+        elif row_ink[y] == 0 and in_line:
+            in_line = False
+            end = min(h, y + 4)
+            if end - start >= 8:
+                lines.append(img.crop((0, start, w, end)))
+    if in_line:
+        end = h
+        if end - start >= 8:
+            lines.append(img.crop((0, start, w, end)))
+    return lines
+
+
 def run_trocr(images: list[Image.Image]) -> str:
     from transformers import TrOCRProcessor, VisionEncoderDecoderModel
     import torch
@@ -70,13 +94,7 @@ def run_trocr(images: list[Image.Image]) -> str:
     lines: list[str] = []
     with torch.no_grad():
         for img in images:
-            # Slice page into horizontal strips for line-level recognition
-            w, h = img.size
-            strip_h = max(64, h // 16)
-            for y in range(0, h, strip_h):
-                crop = img.crop((0, y, w, min(h, y + strip_h)))
-                if np.array(crop.convert("L")).std() < 5.0:
-                    continue
+            for crop in segment_text_lines(img):
                 pixel_values = processor(images=crop, return_tensors="pt").pixel_values
                 generated_ids = model.generate(pixel_values, max_new_tokens=64)
                 text = processor.batch_decode(generated_ids, skip_special_tokens=True)[0].strip()
@@ -85,125 +103,169 @@ def run_trocr(images: list[Image.Image]) -> str:
     return " ".join(lines)
 
 
-def compute_math_match(images: list[Image.Image], truth: str) -> float | None:
+def compute_math_match(images: list[Image.Image], truth: str) -> float | str | None:
     exprs = re.findall(r"\$\$(.+?)\$\$|\$(.+?)\$", truth, flags=re.DOTALL)
     targets = [" ".join((a or b).split()) for a, b in exprs if (a or b).strip()]
     if not targets:
         return None
     try:
         from pix2tex.cli import LatexOCR
+    except ImportError:
+        return "pix2tex not installed"
 
-        ocr = LatexOCR()
-        preds = [ocr(img).strip() for img in images]
-        joined = " ".join(preds)
-        matched = sum(1 for t in targets if t in joined)
-        return round(matched / len(targets), 4)
-    except Exception:
-        return 0.0
+    ocr = LatexOCR()
+    preds = [ocr(img).strip() for img in images]
+    joined = " ".join(preds)
+    matched = sum(1 for t in targets if t in joined)
+    return round(matched / len(targets), 4)
 
 
-def extract_patch_features(images: list[Image.Image], grid: int = 8) -> np.ndarray:
-    feats: list[np.ndarray] = []
+def extract_inception_features(images: list[Image.Image]) -> np.ndarray:
+    """Extract 2048-d Inception-v3 pool features from 299x299 page crops."""
+    import torch
+    from torchvision.models import Inception_V3_Weights, inception_v3
+
+    weights = Inception_V3_Weights.DEFAULT
+    model = inception_v3(weights=weights)
+    model.fc = torch.nn.Identity()
+    model.eval()
+    preprocess = weights.transforms()
+
+    crops: list[Image.Image] = []
     for img in images:
-        gray = np.asarray(img.convert("L").resize((256, 256)), dtype=np.float32) / 255.0
-        # Invert so ink is positive
-        ink = 1.0 - gray
-        step = 256 // grid
-        for r in range(0, 256, step):
-            for c in range(0, 256, step):
-                patch = ink[r : r + step, c : c + step]
-                if patch.mean() < 0.01:
-                    continue
-                hist, _ = np.histogram(patch, bins=8, range=(0.0, 1.0), density=True)
-                grad_y, grad_x = np.gradient(patch)
-                stats = np.array(
-                    [
-                        patch.mean(),
-                        patch.std(),
-                        np.abs(grad_x).mean(),
-                        np.abs(grad_y).mean(),
-                    ],
-                    dtype=np.float32,
-                )
-                feats.append(np.concatenate([hist.astype(np.float32), stats]))
-    if not feats:
-        return np.zeros((1, 12), dtype=np.float32)
-    return np.stack(feats, axis=0)
+        w, h = img.size
+        # Full page + 4 quadrants for stable covariance estimation
+        crops.append(img)
+        if w >= 64 and h >= 64:
+            mw, mh = w // 2, h // 2
+            crops.extend([
+                img.crop((0, 0, mw, mh)),
+                img.crop((mw, 0, w, mh)),
+                img.crop((0, mh, mw, h)),
+                img.crop((mw, mh, w, h)),
+            ])
+
+    batch = torch.stack([preprocess(c) for c in crops])
+    with torch.no_grad():
+        feats = model(batch).cpu().numpy()
+    return feats.astype(np.float64)
 
 
 def compute_fid_and_hwd(
     sample_feats: np.ndarray, ref_feats: np.ndarray
 ) -> tuple[float, float]:
-    mu1, mu2 = sample_feats.mean(axis=0), ref_feats.mean(axis=0)
+    mu1 = sample_feats.mean(axis=0)
+    mu2 = ref_feats.mean(axis=0)
     diff = mu1 - mu2
-    cov1 = np.cov(sample_feats, rowvar=False) + np.eye(sample_feats.shape[1]) * 1e-4
-    cov2 = np.cov(ref_feats, rowvar=False) + np.eye(ref_feats.shape[1]) * 1e-4
 
-    # Exact symmetric PSD matrix sqrt: sqrt(cov1^{1/2} @ cov2 @ cov1^{1/2})
+    dim = sample_feats.shape[1]
+    cov1 = (
+        np.cov(sample_feats, rowvar=False)
+        if sample_feats.shape[0] > 1
+        else np.zeros((dim, dim), dtype=np.float64)
+    ) + np.eye(dim) * 1e-4
+    cov2 = (
+        np.cov(ref_feats, rowvar=False)
+        if ref_feats.shape[0] > 1
+        else np.zeros((dim, dim), dtype=np.float64)
+    ) + np.eye(dim) * 1e-4
+
     w1, v1 = np.linalg.eigh(cov1)
     cov1_sqrt = v1 @ np.diag(np.sqrt(np.clip(w1, 0.0, None))) @ v1.T
     prod = cov1_sqrt @ cov2 @ cov1_sqrt
     prod = 0.5 * (prod + prod.T)
     eigvals = np.linalg.eigvalsh(prod)
     tr_covmean = float(np.sum(np.sqrt(np.clip(eigvals, 0.0, None))))
-    fid = float(diff @ diff + np.trace(cov1) + np.trace(cov2) - 2.0 * tr_covmean)
-    fid = max(0.0, fid)
+    fid = max(0.0, float(diff @ diff + np.trace(cov1) + np.trace(cov2) - 2.0 * tr_covmean))
 
-    # Handwriting Distance (HWD): L2 distance between normalized mean feature vectors
+    # HWD: cosine/L2 distance on normalized mean embeddings
     n1 = mu1 / (np.linalg.norm(mu1) + 1e-8)
     n2 = mu2 / (np.linalg.norm(mu2) + 1e-8)
     hwd = float(np.linalg.norm(n1 - n2))
     return round(fid, 4), round(hwd, 4)
 
 
+def extract_glyph_crops(img: Image.Image, target_size: int = 24) -> list[np.ndarray]:
+    """Extract normalized connected-component glyph crops from a page."""
+    gray = 1.0 - np.asarray(img.convert("L"), dtype=np.float32) / 255.0
+    mask = gray > 0.25
+    h, w = mask.shape
+    visited = np.zeros_like(mask, dtype=bool)
+    crops: list[np.ndarray] = []
+
+    for y in range(h):
+        for x in range(w):
+            if not mask[y, x] or visited[y, x]:
+                continue
+            stack = [(y, x)]
+            visited[y, x] = True
+            min_y = max_y = y
+            min_x = max_x = x
+            while stack:
+                cy, cx = stack.pop()
+                if cy < min_y:
+                    min_y = cy
+                if cy > max_y:
+                    max_y = cy
+                if cx < min_x:
+                    min_x = cx
+                if cx > max_x:
+                    max_x = cx
+                for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                    if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not visited[ny, nx]:
+                        visited[ny, nx] = True
+                        stack.append((ny, nx))
+            bh = max_y - min_y + 1
+            bw = max_x - min_x + 1
+            if 6 <= bh <= 80 and 4 <= bw <= 80:
+                crop = Image.fromarray((gray[min_y : max_y + 1, min_x : max_x + 1] * 255).astype(np.uint8))
+                resized = np.asarray(crop.resize((target_size, target_size)), dtype=np.float32) / 255.0
+                norm = np.linalg.norm(resized)
+                if norm > 1e-4:
+                    crops.append(resized.flatten() / norm)
+            if len(crops) >= 150:
+                return crops
+    return crops
+
+
 def compute_glyph_variation(images: list[Image.Image]) -> float:
-    """Measure how much ink patches vary across the page (0 = identical font glyphs)."""
-    patches: list[np.ndarray] = []
+    """Measure pairwise dissimilarity among each glyph's nearest repeated matches."""
+    crops: list[np.ndarray] = []
     for img in images:
-        gray = 1.0 - np.asarray(img.convert("L"), dtype=np.float32) / 255.0
-        h, w = gray.shape
-        for y in range(0, h - 32, 32):
-            for x in range(0, w - 32, 32):
-                p = gray[y : y + 32, x : x + 32]
-                if 0.05 < p.mean() < 0.85:
-                    patches.append(p.flatten())
-                if len(patches) >= 200:
-                    break
-            if len(patches) >= 200:
-                break
-    if len(patches) < 2:
+        crops.extend(extract_glyph_crops(img))
+        if len(crops) >= 150:
+            break
+    if len(crops) < 2:
         return 0.0
-    mat = np.stack(patches, axis=0)
-    norms = np.linalg.norm(mat, axis=1, keepdims=True) + 1e-8
-    mat_n = mat / norms
-    sim = mat_n @ mat_n.T
-    tri = sim[np.triu_indices(len(patches), k=1)]
-    # 1 - mean cosine similarity => higher means more glyph variation
-    return round(float(max(0.0, 1.0 - tri.mean())), 4)
+
+    mat = np.stack(crops[:150], axis=0)
+    sim = mat @ mat.T
+    np.fill_diagonal(sim, -1.0)
+    # For each glyph, its closest match is a repeated occurrence of the same letter.
+    # Identical font glyphs have max cosine similarity ~1.0 -> variation ~0.0.
+    best_sims = sim.max(axis=1)
+    return round(float(max(0.0, 1.0 - best_sims.mean())), 4)
 
 
 def load_reference_features(manifest_path: Path, ref_dir: Path | None) -> np.ndarray:
+    ref_imgs: list[Image.Image] = []
     if ref_dir and ref_dir.exists():
-        ref_imgs = []
         for p in sorted(ref_dir.glob("*")):
             if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".pdf"}:
                 ref_imgs.extend(load_page_images(p))
-        if ref_imgs:
-            return extract_patch_features(ref_imgs)
 
-    if manifest_path.exists():
+    if not ref_imgs and manifest_path.exists():
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        ref_imgs = []
         for entry in data.get("pages", []):
             p = manifest_path.parent / entry["path"]
             if p.exists():
                 ref_imgs.extend(load_page_images(p))
-        if ref_imgs:
-            return extract_patch_features(ref_imgs)
 
-    # Synthetic fallback baseline representing natural handwriting statistics
-    rng = np.random.default_rng(42)
-    return rng.normal(loc=0.35, scale=0.12, size=(64, 12)).astype(np.float32)
+    if not ref_imgs:
+        raise FileNotFoundError(
+            "No reference handwriting pages found. Pass --ref-dir DIR or add pages under eval/hand/references/."
+        )
+    return extract_inception_features(ref_imgs)
 
 
 def score(page_path: Path, truth_path: Path, ref_dir: Path | None = None) -> dict[str, Any]:
@@ -215,7 +277,7 @@ def score(page_path: Path, truth_path: Path, ref_dir: Path | None = None) -> dic
     cer, wer = compute_cer_wer(pred_text, truth)
     math_match = compute_math_match(images, truth)
 
-    sample_feats = extract_patch_features(images)
+    sample_feats = extract_inception_features(images)
     manifest_path = Path(__file__).resolve().parent / "reference_manifest.json"
     ref_feats = load_reference_features(manifest_path, ref_dir)
     fid, hwd = compute_fid_and_hwd(sample_feats, ref_feats)
