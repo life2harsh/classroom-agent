@@ -1,0 +1,10 @@
+{
+  "description": "Held-out real handwriting reference pages (IAM or volunteer pages) for FID/HWD realism scoring.",
+  "pages": [
+    {
+      "id": "iam-sample-01",
+      "source": "IAM",
+      "path": "references/iam-sample-01.png"
+    }
+  ]
+}
